@@ -1,0 +1,49 @@
+# 스와이프 펄스 전용 웹 엔진(덜어낸 내보내기 템플릿)을 준비한다.
+# 공식 웹 엔진은 압축해도 약 10MB라 첫 화면이 늦게 뜬다. 게임이 쓰지 않는 기능을 뺀 엔진을 직접 빌드한다.
+# 빌드는 오래 걸리므로 tools/web_engine/ 내용과 Godot 버전이 같으면 캐시를 다시 쓴다.
+# 결과: ~/web-engine/web_nothreads_release.zip
+name: 전용 웹 엔진 준비
+description: 기능을 덜어낸 Godot 웹 내보내기 템플릿을 빌드하거나 캐시에서 꺼낸다
+inputs:
+  version:
+    description: Godot 버전 (예 4.7.2). project.godot과 같아야 한다
+    required: true
+runs:
+  using: composite
+  steps:
+    # 꺼내기와 저장을 나눈다: 뒤의 게임 테스트가 실패해도 오래 걸린 엔진 빌드는 캐시에 남긴다
+    - uses: actions/cache/restore@v4
+      id: cache
+      with:
+        path: ~/web-engine
+        key: web-engine-${{ inputs.version }}-${{ hashFiles('tools/web_engine/**', '.github/actions/web-engine/**') }}
+
+    - name: 전용 웹 엔진 빌드 (캐시가 없을 때만)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+        # Godot 공식 웹 빌드가 쓰는 Emscripten 버전
+        EM_VERSION: "4.0.11"
+      run: |
+        set -euo pipefail
+        work="$(mktemp -d)"
+        git clone -q --depth 1 --branch "${V}-stable" https://github.com/godotengine/godot.git "$work/godot"
+        git clone -q --depth 1 --branch "$EM_VERSION" https://github.com/emscripten-core/emsdk.git "$work/emsdk"
+        "$work/emsdk/emsdk" install "$EM_VERSION"
+        "$work/emsdk/emsdk" activate "$EM_VERSION"
+        source "$work/emsdk/emsdk_env.sh"
+        # 러너의 시스템 파이썬에는 바로 설치할 수 없어 가상 환경에 SCons를 넣는다
+        python3 -m venv "$work/venv"
+        "$work/venv/bin/pip" install --quiet scons
+        export PATH="$work/venv/bin:$PATH"
+        mkdir -p ~/web-engine
+        GODOT_SRC="$work/godot" bash tools/web_engine/build_template.sh ~/web-engine/web_nothreads_release.zip
+        rm -rf "$work"
+
+    - name: 전용 웹 엔진 캐시에 저장
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/web-engine
+        key: ${{ steps.cache.outputs.cache-primary-key }}

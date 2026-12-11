@@ -1,0 +1,19 @@
+{
+	"type": "build_profile",
+	"disabled_classes": [
+		"AnimatedSprite2D", "AnimatedSprite3D", "AnimationTree", "BackBufferCopy", "Bone2D", "BoneAttachment3D",
+		"CPUParticles2D", "CPUParticles3D", "CanvasModulate", "Decal", "FogVolume", "GPUParticles2D", "GPUParticles3D",
+		"GPUParticlesAttractorBox3D", "GPUParticlesAttractorSphere3D", "GPUParticlesAttractorVectorField3D",
+		"GPUParticlesCollisionBox3D", "GPUParticlesCollisionHeightField3D", "GPUParticlesCollisionSDF3D", "GPUParticlesCollisionSphere3D",
+		"Label3D", "LightOccluder2D", "LightmapGI", "Line2D", "MeshInstance2D", "MultiMeshInstance2D", "OccluderInstance3D",
+		"Parallax2D", "ParallaxBackground", "ParallaxLayer", "ParticleProcessMaterial", "Path2D", "Path3D", "PathFollow2D", "PathFollow3D",
+		"PointLight2D", "DirectionalLight2D", "Polygon2D", "ReflectionProbe", "RemoteTransform2D", "RemoteTransform3D", "RootMotionView",
+		"Skeleton2D", "Sprite3D", "TileMap", "TileMapLayer", "TileSet", "TouchScreenButton", "VideoStreamPlayer", "VoxelGI",
+		"AudioEffectAmplify", "AudioEffectBandLimitFilter", "AudioEffectBandPassFilter", "AudioEffectCapture", "AudioEffectChorus",
+		"AudioEffectCompressor", "AudioEffectDelay", "AudioEffectDistortion", "AudioEffectEQ", "AudioEffectEQ10", "AudioEffectEQ21",
+		"AudioEffectEQ6", "AudioEffectFilter", "AudioEffectHardLimiter", "AudioEffectHighPassFilter", "AudioEffectHighShelfFilter",
+		"AudioEffectLimiter", "AudioEffectLowPassFilter", "AudioEffectLowShelfFilter", "AudioEffectNotchFilter", "AudioEffectPanner",
+		"AudioEffectPhaser", "AudioEffectPitchShift", "AudioEffectRecord", "AudioEffectReverb", "AudioEffectSpectrumAnalyzer",
+		"AudioEffectStereoEnhance", "AudioStreamPlayer2D", "AudioStreamPlayer3D", "AudioListener2D", "AudioListener3D"
+	]
+}

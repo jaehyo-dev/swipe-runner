@@ -17,6 +17,14 @@
 - 측정: 30j에서 v0.12.1 Q2까지(계속 내려감) / v0.12.2 Q1 유지, 160BPM 넘는 250초 열 오판 0회, 메인 화면 초당 3D 화소 -78%. 헤드리스 CPU 값은 흔들려 판단에 안 씀. 기록 docs/REVIEW_v0.12.2.md
 - 리뷰: architect(디코딩·discard 분리 수용, 열은 기록만 → 거절), Codex 6개 수용, ponytail 1개 수용. 전체 테스트 395 통과
 
+## v0.12.3 전용 웹 엔진 (작업 브랜치 wip/engine-size, main에는 아직 안 올림)
+- 목적: 앱인토스 첫 화면 10초 규칙. 공식 웹 엔진 wasm 압축 10,084,297 → 전용 5,225,498바이트(js 68,400 → 61,573, pck 그대로, 합계 11.2 → 6.3MB)
+- tools/web_engine/: build_template.sh(물리·길찾기·XR·고급 GUI·안 쓰는 모듈 끔, lto=full, optimize=size) + swipe_pulse.build(안 쓰는 클래스 81개)
+- CI: .github/actions/web-engine이 Godot 4.7.2 + emsdk 4.0.11로 빌드하고 캐시(첫 빌드 로컬 4코어 8분). tools/web_engine_preset.py가 CI에서만 내보내기 설정에 넣음. versions/ 옛 버전은 공식 엔진
+- 확인: 같은 설정의 리눅스 실행 파일(CHECK_LINUX=1, 테스트용 RegEx만 켬)로 테스트 395 통과, 메인 화면 1800프레임·사람 모델 60초 플레이 오류 없음
+- 리뷰: svg(탭 아이콘 icon.svg)·brotli(엔진 기본 글꼴 woff2, 성능 표시 글자)는 다시 켬(+0.2MB). 캐시는 꺼내기·저장 분리. 글자 서버가 fb라 Poppins 커닝이 공식 빌드와 조금 다를 수 있음
+- 못 한 것: 브라우저 실제 로딩(클라우드에서 브라우저를 못 받음) → 맥에서 web_probe.mjs나 휴대폰으로 확인 필요
+
 ## 나중에(앱 출시 때)
 - 휴대폰 음악 지지직: 앱(네이티브 오디오)에서 다시 확인. 48kHz 변환·출력 버퍼 조정은 그때
 

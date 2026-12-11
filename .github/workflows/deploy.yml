@@ -29,6 +29,11 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
 
+      # 기능을 덜어낸 웹 엔진 (첫 빌드만 오래 걸리고 다음부터는 캐시) (v0.12.3)
+      - uses: ./.github/actions/web-engine
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
       - name: 리소스 가져오기
         run: godot --headless --path . --import
 
@@ -42,6 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/web
+          python3 tools/web_engine_preset.py ~/web-engine/web_nothreads_release.zip
           godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
           # 첫 곡 뒤의 음악은 .pck에 없고 메인 화면이 뜬 뒤 music/에서 받는다 (v0.9.1)
           mkdir -p build/web/music && cp assets/audio/music/*.ogg build/web/music/
@@ -123,6 +129,10 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
 
+      - uses: ./.github/actions/web-engine
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
       - name: 사이트 빌드 (현재 버전 + 이전 버전)
         run: |
           set -euo pipefail
@@ -134,6 +144,8 @@ jobs:
           mkdir -p "$site"
           touch "$site/.gdignore"
           godot --headless --path . --import
+          # 현재 버전만 전용 웹 엔진으로 내보낸다 (이전 버전은 각자의 공식 엔진 그대로) (v0.12.3)
+          python3 tools/web_engine_preset.py ~/web-engine/web_nothreads_release.zip
           godot --headless --path . --export-release "Web" "$site/index.html"
           test -s "$site/index.wasm"
           # 첫 곡 뒤의 음악은 .pck에 없고 메인 화면이 뜬 뒤 music/에서 받는다 (v0.9.1부터)
