@@ -17,13 +17,21 @@
 - 측정: 30j에서 v0.12.1 Q2까지(계속 내려감) / v0.12.2 Q1 유지, 160BPM 넘는 250초 열 오판 0회, 메인 화면 초당 3D 화소 -78%. 헤드리스 CPU 값은 흔들려 판단에 안 씀. 기록 docs/REVIEW_v0.12.2.md
 - 리뷰: architect(디코딩·discard 분리 수용, 열은 기록만 → 거절), Codex 6개 수용, ponytail 1개 수용. 전체 테스트 395 통과
 
-## v0.12.3 전용 웹 엔진 (작업 브랜치 wip/engine-size, main에는 아직 안 올림)
+## v0.12.3 전용 웹 엔진 (2026-12-12 main에 올려 배포, 사용자 휴대폰에서 확인)
 - 목적: 앱인토스 첫 화면 10초 규칙. 공식 웹 엔진 wasm 압축 10,084,297 → 전용 5,225,498바이트(js 68,400 → 61,573, pck 그대로, 합계 11.2 → 6.3MB)
 - tools/web_engine/: build_template.sh(물리·길찾기·XR·고급 GUI·안 쓰는 모듈 끔, lto=full, optimize=size) + swipe_pulse.build(안 쓰는 클래스 81개)
 - CI: .github/actions/web-engine이 Godot 4.7.2 + emsdk 4.0.11로 빌드하고 캐시(첫 빌드 로컬 4코어 8분). tools/web_engine_preset.py가 CI에서만 내보내기 설정에 넣음. versions/ 옛 버전은 공식 엔진
 - 확인: 같은 설정의 리눅스 실행 파일(CHECK_LINUX=1, 테스트용 RegEx만 켬)로 테스트 395 통과, 메인 화면 1800프레임·사람 모델 60초 플레이 오류 없음
 - 리뷰: svg(탭 아이콘 icon.svg)·brotli(엔진 기본 글꼴 woff2, 성능 표시 글자)는 다시 켬(+0.2MB). 캐시는 꺼내기·저장 분리. 글자 서버가 fb라 Poppins 커닝이 공식 빌드와 조금 다를 수 있음
 - 못 한 것: 브라우저 실제 로딩(클라우드에서 브라우저를 못 받음) → 맥에서 web_probe.mjs나 휴대폰으로 확인 필요
+
+## v0.13.0 앱인토스 필수 기능 5개 (작업 브랜치 wip/toss-sdk, main에는 아직 안 올림)
+- web/toss: @apps-in-toss/web-framework 3.13.0을 esbuild로 묶은 window.swipeToss (eval 없음, 21KB gzip). 사용자 키(User.getAnonymousKey, 실패 시 anon)·Storage·Game.setLeaderboardScore·SafeArea·Analytics.log·Device.triggerHaptic
+- 저장: user:// 저장 파일 4개를 JSON 한 덩어리로 Storage 'saves:<사용자 키>'(기기 안 저장소)에. 시작 때 없는 파일만 되살림(이 기기 우선), 게임 오버·EQUIP·앱이 뒤로 갈 때·메인 화면 2초마다 바뀐 것만 보냄. 키나 저장소를 못 읽은 실행은 읽지도 쓰지도 않고, 쓰기 실패는 다시 보냄
+- 게임 쪽 scripts/logic/toss_bridge.gd(TossBridge): JavaScriptBridge.get_interface로만 부름. 토스 밖에서는 모두 아무 일도 안 함. 진동은 Haptics.detect(toss)가 토스 햅틱으로
+- 리더보드: 판이 끝난 뒤 일반 모드 BEST가 오를 때만(리더보드는 하나, 진입 직후 제출 금지 규칙). 옛 토스 앱(isSupported false)은 건너뜀, SDK 예외는 JS 안에서 끝냄
+- 테스트: JS 11개(node --test), Godot test_toss_bridge.gd(가짜 JS 객체). CI에서 Node 24로 npm ci·test·build
+- 못 한 것: 실제 토스 앱 실행(콘솔 등록·샌드박스 앱 필요), 리더보드는 미니앱 검수 승인 뒤에만 동작. 셸에 toss_bridge.js 넣기·ait 빌드·eval 걷어내기는 다음 단계
 
 ## 나중에(앱 출시 때)
 - 휴대폰 음악 지지직: 앱(네이티브 오디오)에서 다시 확인. 48kHz 변환·출력 버퍼 조정은 그때

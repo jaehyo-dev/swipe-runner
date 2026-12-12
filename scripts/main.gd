@@ -167,6 +167,7 @@ var warmed := false
 var paused := false
 var _measuring := false  # 박자 오차를 재는 중: 다시 시작을 빨리 거듭해도 측정이 겹겹이 쌓이지 않게 하나만
 var haptics := Haptics.new()
+var toss := TossBridge.new()  # 앱인토스(토스 앱 안)에서만 쓰이는 토스 기능 (v0.13.0). 밖에서는 아무 일도 안 함
 
 var _swipe := SwipeDetector.new()
 var _obstacles := {}  # id -> Piece
@@ -304,6 +305,10 @@ func _ready() -> void:
 	if seed_value == 0 and OS.has_feature("web"):
 		# 화면 확인 기록(review/)을 같은 배치로 다시 찍을 수 있게 주소의 ?seed=숫자를 읽는다
 		seed_value = int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('seed') || 0")))
+	if best_path == BestRecord.PATH:  # 실제 게임만: 토스 앱 안이면 토스 저장소의 기록을 기록 파일을 읽기 전에 먼저 쓴다
+		toss = TossBridge.detect()
+		if toss.available:
+			print("TOSS 저장소에서 되살린 파일 %d개" % toss.restore_saves())
 	if best_path == BestRecord.PATH:  # 실제 게임만: 이름이 바뀌기 전 폴더의 기록을 옮겨 온다 (테스트·도구는 임시 파일)
 		var copied := SaveData.migrate(SaveData.old_user_dir(), OS.get_user_data_dir())
 		print("SAVE %s (옛 폴더에서 옮긴 파일 %d개)" % [OS.get_user_data_dir(), copied])  # 저장 위치 확인용 한 줄
@@ -319,7 +324,7 @@ func _ready() -> void:
 	skins.absorb_records(maxi(normal_record.best, daily.best_ever()), daily.streak)  # 이미 넘은 기록의 스킨은 바로 열린다
 	AudioManager.set_muted(save.muted)
 	AudioManager.set_volumes(save.music, save.sfx)
-	haptics = Haptics.detect()
+	haptics = Haptics.detect(toss)
 	haptics.enabled = save.vibration
 	_new_field()
 	_build_environment()
@@ -397,7 +402,9 @@ func _poll_pwa() -> void:
 	var info := PwaState.parse(str(JavaScriptBridge.eval("window.pwa ? pwa.state() : ''")))
 	_title.set_pwa(info["update"], info["hint"])
 	_title.low_power.visible = perf.refresh_rate() == 30  # 화면 갱신이 30Hz로 제한됨 (아이폰 저전력 모드)
-	var safe := PwaState.insets(str(JavaScriptBridge.eval("window.pwa ? pwa.insets() : ''")), get_viewport().get_visible_rect().size)
+	var raw := toss.insets() if toss.available else str(JavaScriptBridge.eval("window.pwa ? pwa.insets() : ''"))
+	var safe := PwaState.insets(raw, get_viewport().get_visible_rect().size)
+	toss.push_saves()  # 설정·스킨을 바꾼 것도 토스 저장소에 (바뀐 것이 없으면 아무 일도 안 함)
 	if not safe.is_equal_approx(_safe):
 		apply_safe(safe)
 
@@ -528,6 +535,7 @@ func begin() -> void:
 	_tint = -1.0
 	_apply_tint(t)  # 메인 화면에서 줄인 빛 줄기 수를 되돌린다
 	record.begin_run()
+	toss.log_event("game_start", {"mode": "daily" if daily_mode else "normal"})
 	_show_best()
 	_move_world()
 	_report_drift("시작 뒤", DRIFT_SKIP)
@@ -977,6 +985,9 @@ func _game_over(item: Dictionary) -> void:
 	_dash_material.set_shader_parameter("sparkle_on", 0.0)
 	record.save()
 	_final_score = score.total(travel)
+	if not daily_mode:  # 리더보드는 하나뿐: 일반 모드 최고 점수 (판이 끝난 뒤에만 낸다)
+		toss.submit_best(normal_record.best)
+	toss.log_event("game_over", {"mode": "daily" if daily_mode else "normal", "score": _final_score, "orbs": score.orbs})
 	_best_label.visible = true
 	_best_label.text = ("NEW %sBEST %d" if record.broken else "%sBEST %d") % ["DAILY " if daily_mode else "", record.best]
 	if daily_mode:  # 오늘의 판: 점수, DAILY BEST, 도전 횟수, SHARE
@@ -985,6 +996,7 @@ func _game_over(item: Dictionary) -> void:
 		_stats_label.text = "ORBS %d · PERFECT %d · %dm" % [score.orbs, score.close, int(travel)]
 	_stats_label.visible = true
 	_show_new_skin(_finish_run())
+	toss.push_saves()  # 기록·스킨 진행도를 토스 저장소에 (앱을 지우거나 기기를 바꿔도 남게)
 	if _mult_tween:  # 게임 오버 화면은 점수·BEST·한 줄만
 		_mult_tween.kill()
 	_reset_multiplier()
@@ -1030,6 +1042,7 @@ func restart() -> void:
 	_dash_material.set_shader_parameter("sparkle_on", 1.0)
 	_pop_dashes()  # 박자가 0박으로 돌아가며 대시 격자가 옮겨 가는 순간을 가린다
 	record.begin_run()
+	toss.log_event("game_start", {"mode": "daily" if daily_mode else "normal"})
 	_show_best()
 	runner.reform(lane)
 	_pause_btn.visible = true
@@ -1211,12 +1224,18 @@ func _on_settings_closed() -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
-		pause()
+		_on_hidden()
+
+
+## 앱이 뒤로 가거나 창이 가려지면: 일시정지하고, 메뉴·게임 오버 화면에서 바꾼 설정·스킨도 토스 저장소에 (v0.13.0)
+func _on_hidden() -> void:
+	pause()
+	toss.push_saves()
 
 
 ## 웹: 탭이 가려지거나 창이 포커스를 잃으면 바로 소리를 멈춘다 (가려진 탭은 프레임이 오지 않아 엔진 알림을 기다리면 음악만 흘러간다)
 func _watch_page() -> void:
-	_page_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: pause())
+	_page_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: _on_hidden())
 	JavaScriptBridge.get_interface("window").gamePause = _page_callback
 	JavaScriptBridge.eval("""
 		document.addEventListener('visibilitychange', () => { if (document.hidden) window.gamePause(); });
@@ -1539,6 +1558,7 @@ func equip_new_skin() -> void:
 	skin_view = SkinBook.index_of(new_skin_id)
 	_apply_skin_view()
 	_equip.text = "EQUIPPED"
+	toss.push_saves()
 
 
 ## 스와이프(또는 방향키) 방향을 게임 동작으로 옮긴다.

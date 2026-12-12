@@ -1,0 +1,16 @@
+{
+  "name": "swipe-pulse-toss-bridge",
+  "private": true,
+  "description": "앱인토스(토스 앱 안) 기능을 게임(Godot)이 부를 수 있게 window.swipeToss로 이어 주는 작은 스크립트",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/toss_bridge.js --bundle --format=iife --minify --target=es2019 --outfile=dist/toss_bridge.js",
+    "test": "node --test test/bridge.test.mjs"
+  },
+  "dependencies": {
+    "@apps-in-toss/web-framework": "3.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
