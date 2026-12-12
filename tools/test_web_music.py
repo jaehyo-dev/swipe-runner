@@ -1,4 +1,4 @@
-"""웹 음악 JS(scripts/web_music.gd의 JS)의 일시정지·이어 하기를 가짜 AudioContext로 확인한다 (v0.11.3).
+"""웹 음악 JS(web/shell.html swipeWeb.makeMusic, v0.12.3까지는 scripts/web_music.gd의 JS)의 일시정지·이어 하기를 가짜 AudioContext로 확인한다 (v0.11.3).
 
 브라우저 없이 Node로 시계를 직접 움직인다. 확인: 이어 하기 뒤 재생 위치가 멈춘 자리에서 그대로 이어지는가(기준점 t0 갱신),
 곡 경계 예약·반복 끄기도 같은 만큼 밀리는가, 숫자 세는 중 다시 멈춰도 자리가 그대로인가, 10번 반복해도 어긋남이 쌓이지 않는가.
@@ -24,7 +24,9 @@ const ctx = {
 };
 globalThis.window = { gameAudioCtx: ctx };
 globalThis.performance = { now: () => 0 };
-eval(JS);
+globalThis.location = { search: '', href: 'https://example.test/' };
+(0, eval)(JS);  // 테스트 도구 안에서만 셸 글을 돌린다 (게임 묶음에는 eval이 없다)
+window.swipeWeb.makeMusic();
 const m = window.gameMusic, out = {};
 const lat = 0.05, live = () => made.filter(s => s.stopped === undefined);
 m.alloc(0, 48000 * 10, 48000, 4.0);  // 4초 구간 반복(뒤 꼬리 포함 10초 버퍼)
@@ -93,16 +95,17 @@ console.log(JSON.stringify(out));
 """
 
 
-def web_music_js() -> str:
-    text = (ROOT / "scripts" / "web_music.gd").read_text(encoding="utf-8")
-    return re.search(r'const JS := """\n(.*?)"""', text, re.S).group(1)
+def shell_web_js() -> str:
+    """web/shell.html에서 window.swipeWeb = (function () { ... }()); 덩어리만 잘라낸다."""
+    text = (ROOT / "web" / "shell.html").read_text(encoding="utf-8")
+    return re.search(r"^window\.swipeWeb = \(function \(\) \{\n.*?^\}\(\)\);$", text, re.S | re.M).group(0)
 
 
 @unittest.skipUnless(shutil.which("node"), "node 없음")
 class WebMusicPauseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        script = "const JS = " + json.dumps(web_music_js()) + ";\n" + HARNESS
+        script = "const JS = " + json.dumps(shell_web_js()) + ";\n" + HARNESS
         done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
         cls.r = json.loads(done.stdout)
 

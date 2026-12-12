@@ -42,14 +42,6 @@ const DRIFT_TIME := 3.0
 const DRIFT_SKIP := 0.5   # 판 시작 기준값은 첫 소리가 자리 잡은 뒤부터 잰다
 const GAME_URL := "https://jaehyo-dev.github.io/swipe-runner/"
 const COPIED_TIME := 0.8
-## 휴대폰(누르는 화면)에 공유 창이 있으면 그걸 쓰고 "share", 아니면 클립보드에 복사하고 "copy". 클립보드 권한이 거부되면 옛 복사(execCommand)로 한 번 더
-## shortcut: COPIED는 복사 결과를 기다리지 않고 보인다. 둘 다 실패하는 브라우저가 보고되면 결과를 엔진에 돌려받는다
-const SHARE_JS := """(() => { const t = %s, u = %s;
-if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({text: t, url: u}).catch(() => {}); return 'share'; }
-const all = t + ' ' + u;
-const old = () => { const area = document.createElement('textarea'); area.value = all; document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove(); };
-if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(all).catch(old); return 'copy'; }
-old(); return 'copy'; })()"""
 const RESUME_WAIT_FRAMES := 20   # 이어 할 때 소리가 다시 돌기를 기다리는 최대 프레임 (못 돌아도 게임은 이어진다)
 const STAGE_GLOW_TIME := 0.3  # 음악 단계가 오를 때 난간과 빛 대시가 밝아지는 시간(초)
 ## 무대 (ART_BIBLE.md 10). 밝기 순서: 주인공 > 장애물 기호 > 테두리·파란 기둥 > 난간 > 빛 줄기 > 바닥·하늘
@@ -129,8 +121,7 @@ const NEW_SKIN_TOP := 450.0  # 게임 오버 NEW SKIN 묶음 (세로: 한 줄 �
 const PREVIEW_SIZE := Vector2(150.0, 130.0)
 ## 웹: 브라우저가 실제로 그린 프레임 간격(requestAnimationFrame)을 모은다. 엔진 _process 안에서 잰 간격은 화면이 멀쩡해도 크게 흔들려
 ## 자동 낮춤이 잘못 걸렸다 (review/v0.9.0/quality.md: rAF 16.8ms인 2초 동안 _process 간격 99% 25.8ms)
-## v0.12.1: 프레임마다 일한 시간도 모은다 = 프레임 시작(rAF 시각)부터 그 프레임의 그리기 작업이 끝난 뒤 첫 메시지까지. 배율을 올릴 여유 판단 (QualityGuard.ROOM)
-const FRAMES_JS := "window.gameFrames = []; window.gameWork = []; { const raf = window.rawRAF || requestAnimationFrame; let last = 0; const ch = new MessageChannel(); ch.port1.onmessage = e => window.gameWork.push(performance.now() - e.data); const tick = t => { if (last) { window.gameFrames.push(t - last); ch.port2.postMessage(t); } last = t; raf(tick); }; raf(tick); }"
+## v0.12.1: 프레임마다 일한 시간도 모은다(모으는 글: web/shell.html swipeWeb.startFrames) = 프레임 시작(rAF 시각)부터 그 프레임의 그리기 작업이 끝난 뒤 첫 메시지까지. 배율을 올릴 여유 판단 (QualityGuard.ROOM)
 const FRAMES_POLL := 30      # 이 프레임마다 모인 간격을 한 번에 가져온다
 const PERF_REFRESH := 0.25   # 성능 표시 글자를 바꾸는 간격(초)
 const PWA_POLL := 2.0        # v0.12.2: 0.5 → 2초 (상시 작업 줄이기)
@@ -304,7 +295,7 @@ func today() -> int:
 func _ready() -> void:
 	if seed_value == 0 and OS.has_feature("web"):
 		# 화면 확인 기록(review/)을 같은 배치로 다시 찍을 수 있게 주소의 ?seed=숫자를 읽는다
-		seed_value = int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('seed') || 0")))
+		seed_value = int(WebJs.query("seed"))
 	if best_path == BestRecord.PATH:  # 실제 게임만: 토스 앱 안이면 토스 저장소의 기록을 기록 파일을 읽기 전에 먼저 쓴다
 		toss = TossBridge.detect()
 		if toss.available:
@@ -317,7 +308,7 @@ func _ready() -> void:
 	normal_record = BestRecord.new(best_path)
 	record = normal_record
 	daily = DailyRecord.new(DailyRecord.DAILY_PATH if best_path == BestRecord.PATH else best_path.get_basename() + "_daily.cfg", today())
-	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('dailyhash') || ''")) == "1":
+	if WebJs.query("dailyhash") == "1":
 		print("DAILYHASH\n" + DailyRecord.hash_report(30))  # 기기 비교용 (tools/daily_hash.gd와 같은 표)
 	save = SaveData.new(SaveData.PATH if best_path == BestRecord.PATH else best_path.get_basename() + "_settings.cfg")
 	skins = SkinBook.new(SkinBook.PATH if best_path == BestRecord.PATH else best_path.get_basename() + "_skins.cfg")
@@ -340,7 +331,7 @@ func _ready() -> void:
 	add_child(runner)
 	_build_ui()
 	if OS.has_feature("web"):
-		phone = int(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches ? 1 : 0")) == 1  # 웹은 JS 참·거짓을 정수로 돌려준다
+		phone = WebJs.phone()
 	apply_graphics(save.graphics)
 	if OS.has_feature("web"):
 		_dev_view()
@@ -353,7 +344,7 @@ func _ready() -> void:
 	_fit_render_scale()
 	_show_title()
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval(FRAMES_JS, true)
+		WebJs.api().startFrames()  # 브라우저가 그린 프레임 간격을 모은다 (web/shell.html)
 		_watch_page()
 	_prewarm()
 
@@ -363,11 +354,11 @@ func _process(delta: float) -> void:
 	if _probing:
 		_probe.append("%.2f,%.4f,%.1f" % [delta * 1000.0, travel, AudioManager.drift() * 1000.0])
 		if _probe.size() >= FRAMES_POLL:
-			JavaScriptBridge.eval("(window.gameProbe = window.gameProbe || []).push('%s')" % ";".join(_probe))
+			WebJs.api().probe(";".join(_probe))
 			_probe.clear()
 			# v0.12.2 발열 대리 지표: 그리는 횟수, 삼각형 수, 3D 화소(가로x세로), MSAA, 효과 단계, 엔진이 그린 프레임 수
 			var px := Vector2i(_render_size())
-			JavaScriptBridge.eval("window.gameDraw = [%d, %d, %d, %d, %d, %d, %d]" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			WebJs.api().draw("%d,%d,%d,%d,%d,%d,%d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), px.x, px.y, get_viewport().msaa_3d, _effect_level, Engine.get_frames_drawn()])
 	_sync_pieces()
 	_sync_orbs()
@@ -394,15 +385,15 @@ func _update_low_rate() -> void:
 	var low := not started or paused or (dead and _dead_time >= RESTART_DELAY)
 	if low != _low_rate and OS.has_feature("web"):
 		_low_rate = low
-		JavaScriptBridge.eval("window.lowRate = %s" % low)
+		WebJs.set_value("lowRate", low)
 
 
 ## 웹 홈 화면 앱(v0.12.0): 메인 화면에서 UPDATE·설치 안내 상태와 안전 영역을 읽는다 (JS: web/shell.html window.pwa)
 func _poll_pwa() -> void:
-	var info := PwaState.parse(str(JavaScriptBridge.eval("window.pwa ? pwa.state() : ''")))
+	var info := PwaState.parse(str(WebJs.api().pwaState()))
 	_title.set_pwa(info["update"], info["hint"])
 	_title.low_power.visible = perf.refresh_rate() == 30  # 화면 갱신이 30Hz로 제한됨 (아이폰 저전력 모드)
-	var raw := toss.insets() if toss.available else str(JavaScriptBridge.eval("window.pwa ? pwa.insets() : ''"))
+	var raw := toss.insets() if toss.available else str(WebJs.api().pwaInsets())
 	var safe := PwaState.insets(raw, get_viewport().get_visible_rect().size)
 	toss.push_saves()  # 설정·스킨을 바꾼 것도 토스 저장소에 (바뀐 것이 없으면 아무 일도 안 함)
 	if not safe.is_equal_approx(_safe):
@@ -426,7 +417,7 @@ func apply_safe(safe: Vector2) -> void:
 func _pwa_act(point: Vector2) -> bool:
 	var action: String = _title.pwa_hit(point)
 	if action in ["update", "install", "close"]:
-		JavaScriptBridge.eval("window.pwa && pwa.act('%s')" % action)
+		WebJs.api().pwaAct(action)
 		_pwa_wait = 0.0  # 바로 다시 읽어 버튼을 숨긴다
 	return not action.is_empty()
 
@@ -455,7 +446,7 @@ func _show_perf() -> void:
 func _watch_frames() -> void:
 	if Engine.get_process_frames() % FRAMES_POLL != 0:
 		return
-	var pair := str(JavaScriptBridge.eval("window.gameFrames.splice(0).join() + ';' + window.gameWork.splice(0).join()")).split(";")
+	var pair := str(WebJs.api().takeFrames()).split(";")
 	var frames := pair[0].split(",", false)
 	var work := pair[1].split(",", false) if pair.size() > 1 else PackedStringArray()
 	var live := started and not paused and not dead  # 자동 품질은 플레이 중 프레임만 본다 (메인 화면 등은 30fps로 줄였다)
@@ -496,7 +487,7 @@ func apply_graphics(setting: String) -> void:
 ## 3D만 낮은 해상도로 그리고 늘린다. 글자는 원래 해상도 그대로다.
 func _fit_render_scale() -> void:
 	if OS.has_feature("web"):  # 브라우저 확대·창 옮김으로 바뀔 수 있다
-		dpr = float(JavaScriptBridge.eval("window.devicePixelRatio || 1"))
+		dpr = WebJs.dpr()
 	_quality.top_cap = minf(_quality.top_cap, QualityGuard.top_for(dpr))
 	get_viewport().scaling_3d_scale = QualityGuard.render_scale(DisplayServer.window_get_size(), dpr, QualityGuard.cap_for(save.graphics, _quality.dpr_cap))
 	var size := _render_size()
@@ -514,7 +505,7 @@ func begin() -> void:
 	started = true
 	_end_flip()
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.gameStarted = performance.now()")  # 첫 판 프레임 측정의 시작점
+		WebJs.mark("gameStarted")  # 첫 판 프레임 측정의 시작점
 	_quality.hold()
 	save.count_play()
 	if daily_mode:  # 날짜는 시작하는 순간에 다시 센다: 시작 화면을 띄운 채 자정이 지났을 수 있다
@@ -1203,7 +1194,7 @@ func _unpause() -> void:
 	paused = false
 	_pause_btn.visible = started and not dead
 	if OS.has_feature("web") and warmed:  # 멈춘 동안 쌓인 프레임은 플레이 프레임이 아니다 (자동 품질·열 신호에 넣지 않는다)
-		JavaScriptBridge.eval("window.gameFrames.length = 0; window.gameWork.length = 0")
+		WebJs.api().clearFrames(true)
 
 
 func _on_pause_home() -> void:
@@ -1237,11 +1228,7 @@ func _on_hidden() -> void:
 func _watch_page() -> void:
 	_page_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: _on_hidden())
 	JavaScriptBridge.get_interface("window").gamePause = _page_callback
-	JavaScriptBridge.eval("""
-		document.addEventListener('visibilitychange', () => { if (document.hidden) window.gamePause(); });
-		window.addEventListener('blur', () => window.gamePause());
-		window.addEventListener('pagehide', () => window.gamePause());
-	""", true)
+	WebJs.api().watchPage()
 
 
 ## 메인 화면 소리 버튼: 음악·효과음 모두. 상태는 저장한다
@@ -1295,10 +1282,12 @@ func _refresh_daily() -> void:
 ## SHARE: 휴대폰은 공유 창(Web Share), 아니면 클립보드에 "SWIPE PULSE Daily #12 — 5320 주소"(10000점 이상은 " · 10K+")를 복사하고 COPIED를 0.8초
 func share() -> void:
 	var text := ScoreBoard.share_text(DailyRecord.number(daily.day), _final_score)
-	shared_text = text + " " + GAME_URL
+	var url := "" if toss.available else GAME_URL  # v0.13.0 토스 앱 안: 바깥 사이트로 보내지 않게 주소 없이 글만
+	shared_text = text + " " + url if url else text
 	var how := "copy"
 	if OS.has_feature("web"):
-		how = str(JavaScriptBridge.eval(SHARE_JS % [JSON.stringify(text), JSON.stringify(GAME_URL)]))
+		# shortcut: COPIED는 복사 결과를 기다리지 않고 보인다. 둘 다 실패하는 브라우저가 보고되면 결과를 엔진에 돌려받는다
+		how = str(WebJs.api().share(text, url))
 	elif DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):  # 헤드리스(테스트)에는 클립보드가 없다
 		DisplayServer.clipboard_set(shared_text)
 	if how != "copy":
@@ -1399,7 +1388,7 @@ func _input(event: InputEvent) -> void:
 ## 화면 확인 기록(review/)용 주소 값. 쓰면 이 창에서는 스킨 진행도를 저장하지 않는다.
 ## ?icon=1 은 글자를 모두 숨김(앱 아이콘 렌더링), ?points=9990 은 판마다 그 점수에서 시작, ?skin=lemon 은 잠겨 있어도 그 스킨으로, ?skin=all 은 모두 열린 것처럼, ?orbs=499 는 방울 진행도를 그 값으로 (NEW SKIN 캡처), ?quality=4 는 효과 단계를 그만큼 낮춘다, ?graphics=high 는 GRAPHICS 설정, ?probe=1 은 30fps 측정(부딪혀도 계속), ?slow=0.1 은 시간 배율
 func _dev_view() -> void:
-	var query := func(key: String) -> String: return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key))
+	var query := WebJs.query
 	var dev_skin: String = query.call("skin")
 	var orbs: String = query.call("orbs")
 	if not (dev_skin.is_empty() and orbs.is_empty()):
@@ -1602,7 +1591,7 @@ func _change_lane(direction: int) -> void:
 	score.note_move(_music_t, lane)
 	lane = next
 	if _probing:
-		JavaScriptBridge.eval("window.gameActed = performance.now()")  # 입력 → 동작 지연 측정
+		WebJs.mark("gameActed")  # 입력 → 동작 지연 측정
 	runner.move_to_lane(lane)
 	AudioManager.play_lane(direction)
 
@@ -1671,7 +1660,8 @@ func _prewarm() -> void:
 	prewarmed = true
 	if OS.has_feature("web"):
 		# 가림막 뒤의 느린 프레임은 자동 낮춤 판단에 넣지 않는다. gameReady: 첫 화면이 드러난 시각 (프레임 측정의 시작점)
-		JavaScriptBridge.eval("window.gameFrames.length = 0; window.gameReady = performance.now()")
+		WebJs.api().clearFrames(false)
+		WebJs.mark("gameReady")
 	AudioManager.fetch_rest()
 	await _warm_rest()
 
@@ -1693,7 +1683,7 @@ func _settle(from: float, to: float, max_frames := PREWARM_MAX_FRAMES) -> void:
 ## 웹 로딩 화면의 "준비 중" 막대 (index.html 셸이 읽는다)
 func _load_progress(k: float) -> void:
 	if OS.has_feature("web") and not prewarmed:
-		JavaScriptBridge.eval("window.gamePrep = %.3f" % k)
+		WebJs.set_value("gamePrep", snappedf(k, 0.001))
 
 
 ## 2단계: 묶음마다 아주 작게 그리고 프레임이 빨라지면 다음 묶음
@@ -1711,7 +1701,7 @@ func _warm_rest() -> void:
 		groups = groups.slice(batch.size())
 	warmed = true
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.gameFrames.length = 0")  # 준비하며 느렸던 프레임으로 효과를 낮추지 않게
+		WebJs.api().clearFrames(false)  # 준비하며 느렸던 프레임으로 효과를 낮추지 않게
 	if _begin_waiting:
 		_begin_waiting = false
 		begin()

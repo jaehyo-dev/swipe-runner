@@ -71,8 +71,38 @@ jobs:
           python3 tools/pwa_build.py build/web
           for f in index.html index.js index.wasm index.pck music/bgm_160_b.ogg index.manifest.json index.service.worker.js pwa/icon_512.png; do test -s "build/web/$f"; done
 
+      # 앱인토스 묶음(.ait): PWA 파일을 빼고 토스 연결 파일을 넣은 폴더를 토스 도구로 묶는다 (v0.13.0)
+      # 엔진·게임·연결 파일에 eval이 있으면 toss_build.py가 실패한다. 올리기(ait deploy)는 콘솔 계정이 있어야 해 사람이 한다
+      - name: 토스 앱 묶음 만들기
+        run: |
+          set -euo pipefail
+          python3 tools/toss_build.py build/web web/toss/bundle
+          # 라이선스 문구 (Godot 엔진 + 서드파티 에셋): 사이트 배포와 같게 묶음에도 넣는다
+          mkdir -p web/toss/bundle/licenses
+          godot --headless --path . -s res://tools/export_licenses.gd -- "$PWD/web/toss/bundle/licenses/godot.txt"
+          test -s web/toss/bundle/licenses/godot.txt
+          cp CREDITS.md web/toss/bundle/licenses/CREDITS.md
+          find assets -iname 'LICENSE*' -type f | while read -r f; do
+            mkdir -p "web/toss/bundle/licenses/$(dirname "$f")"
+            cp "$f" "web/toss/bundle/licenses/$f"
+          done
+          # --no-install: 설치된 앱인토스 도구만 쓴다 (레지스트리의 다른 'ait' 패키지를 받지 않게)
+          (cd web/toss && npx --no-install ait build)
+          # 파일 이름은 appName을 따른다 (콘솔 등록 이름으로 바꾸면 달라진다)
+          ls web/toss/*.ait
+          test "$(find web/toss -maxdepth 1 -name '*.ait' -size +0 | wc -l)" -eq 1
+
+      - name: 토스 앱 묶음 올리기 (내려받아 콘솔에 올릴 수 있게)
+        uses: actions/upload-artifact@v4
+        with:
+          name: toss-ait
+          path: web/toss/*.ait
+          if-no-files-found: error
+          retention-days: 14
+
       # 작업 브랜치에서도 웹 빌드를 내려받아 실제 화면(PC·휴대폰 크기)을 확인할 수 있게 올려 둔다
       - name: 웹 빌드 올리기 (화면 확인용)
+        if: ${{ !cancelled() }}  # 토스 묶음 단계가 실패해도 원인 확인용으로 올린다
         uses: actions/upload-artifact@v4
         with:
           name: web-build

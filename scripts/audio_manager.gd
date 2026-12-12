@@ -125,17 +125,17 @@ func _ready() -> void:
 	_close_pool = _voices(&"close", CLOSE_VOICES)
 	# 웹은 소리를 처음 재생할 때 디코딩해 첫 입력 프레임이 막힌다. 로딩 중에 미리 해 둔다
 	if OS.has_feature("web"):
-		var bpm := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('bpm') || 0")))
+		var bpm := int(WebJs.query("bpm"))
 		start_step = maxi(MusicLadder.step_of_bpm(bpm), 0)
 		ladder = MusicLadder.new(start_step)
 		_fetch = HTTPRequest.new()
 		_fetch.request_completed.connect(_on_track_fetched)
 		add_child(_fetch)
-		_fetch_base = str(JavaScriptBridge.eval("new URL('music/', location.href).href"))
+		_fetch_base = WebJs.music_base()
 		if start_step != 0:  # 개발용 ?bpm: 시작 곡을 먼저 받는다 (main이 받을 때까지 가림막을 둔다)
 			fetch_rest()
 		_web = WebMusic.new(start_step)
-		_phone = int(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches ? 1 : 0")) == 1
+		_phone = WebJs.phone()
 		for sound in SFX:
 			AudioServer.register_stream_as_sample(SFX[sound])
 	_set_music_db(MUSIC_DB)
@@ -495,7 +495,7 @@ func set_volumes(music_level: float, sfx_level: float) -> void:
 
 ## 일시정지: 음악을 그 자리에서 멈추고 음악 시계도 멈춘다. 풀면 멈췄던 표본부터 이어진다.
 ## 효과음은 멈추지 않고 끈다: 멈춰 두면 이어 한 뒤 남은 꼬리가 입력 없이 늦게 들린다 (v0.11.3).
-## 웹은 곡 노드만 세운다 (WebMusic.JS hold: AudioContext는 계속 돈다). 이어 하기는 resume_in이 정확한 시각에 예약한다.
+## 웹은 곡 노드만 세운다 (swipeWeb.makeMusic의 hold: AudioContext는 계속 돈다). 이어 하기는 resume_in이 정확한 시각에 예약한다.
 ## 데스크톱은 플레이어를 멈춘다 (트리 일시정지만으로는 제너레이터 버퍼가 비는 동안 위치가 흐를 수 있어 직접 멈춘다).
 func set_held(on: bool) -> void:
 	_held = on

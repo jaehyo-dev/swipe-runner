@@ -362,4 +362,6 @@
 
 ## v0.13.0 — 앱인토스 필수 기능 (2026-12-12 사용자 "시작하기")
 - 토스 앱 안에서만: 기록 4개 파일을 토스 사용자 키별 토스 저장소(기기 안)에 맞춤(이 기기 파일이 먼저, 없는 파일만 되살림), 일반 모드 BEST가 오르면 판이 끝날 때 리더보드에, 안전 영역은 토스 값, 진동은 토스 햅틱(충돌 error, PERFECT tickWeak, 새 최고 success), 행동 기록 game_start·game_over(mode, score, orbs)
-- 사이트·홈 화면 앱은 그대로. 공유 주소·eval 걷어내기·토스 빌드는 다음 단계
+- 사이트·홈 화면 앱은 그대로
+- eval 없음(2026-12-12 사용자 "이어 가기"): 게임은 web/shell.html의 window.swipeWeb 함수만 부른다(WebJs). 전용 웹 엔진은 godot_js_eval 몸체를 빼고 빌드(tools/web_engine/no_eval.py)
+- 토스 앱용 묶음: tools/toss_build.py가 웹 빌드에서 PWA 파일(서비스 워커·manifest·pwa/)을 빼고 window.swipeTossBuild·toss_bridge.js를 넣은 web/toss/bundle을 만들고, `npx ait build`가 swipe-pulse.ait로 묶음(CI 산출물 toss-ait). 토스 안에서는 공유에 사이트 주소를 붙이지 않음. appName은 콘솔 등록 이름과 같아야 함(지금 임시 swipe-pulse), 올리기(ait deploy)는 사람이

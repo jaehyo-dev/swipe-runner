@@ -58,8 +58,8 @@ func _ready() -> void:
 	process_priority = 100  # main이 이번 프레임의 z를 계산한 뒤에 잰다
 	var args := OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
-		mode = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('mode') || 'accuracy'"))
-		secs = float(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('secs') || 180")))
+		mode = WebJs.query("mode") if not WebJs.query("mode").is_empty() else "accuracy"
+		secs = float(WebJs.query("secs")) if not WebJs.query("secs").is_empty() else 180.0
 	elif args.size() >= 2:
 		mode = args[0]
 		secs = float(args[1])
@@ -87,17 +87,17 @@ func _ready() -> void:
 	AudioManager.played.connect(_on_played)
 	_start_usec = Time.get_ticks_usec()
 	if OS.has_feature("web"):
-		_perf_to_now = float(JavaScriptBridge.eval("performance.now()")) / 1000.0
+		_perf_to_now = float(WebJs.api().perfNow()) / 1000.0
 
 
 ## 렉 측정: 주소의 ?off=msaa,glow,mirror,sky,drops,hero,streak 로 효과를 끄고 ?scale=0.7 로 3D 해상도를 바꿔 효과별 비용을 잰다 (review/v0.5.1/perf_mac.md)
 func _apply_measure_switches() -> void:
 	if not OS.has_feature("web"):
 		return
-	var off := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('off') || ''")).split(",")
-	if bool(JavaScriptBridge.eval("new URLSearchParams(location.search).has('quiet')")):
+	var off := WebJs.query("off").split(",")
+	if bool(WebJs.api().has("quiet")):
 		AudioManager.set_muted(true)  # 스피커로 소리를 내지 않되 AudioContext는 실제 장치로 돈다 (판이 바뀌어도 끈 채로)
-	var scale := float(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('scale') || 0")))
+	var scale := float(WebJs.query("scale"))
 	if "msaa" in off:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if "glow" in off:
@@ -262,7 +262,7 @@ func _record_arrivals() -> void:
 			if _wall_zero == INF:
 				_wall_zero = crossed - beat_t
 				if OS.has_feature("web"):
-					_wall_zero = float(JavaScriptBridge.eval("(window.musicStart + 1000 * (gameAudioCtx.baseLatency + (gameAudioCtx.outputLatency || 0))) / 1000")) - _perf_to_now
+					_wall_zero = float(WebJs.api().musicHeardAt()) / 1000.0 - _perf_to_now
 			var wall_err: float = crossed - (_wall_zero + beat_t)
 			_wall_err.append(wall_err)
 			var step: int = ladder.segment_at(beat_t)["step"]

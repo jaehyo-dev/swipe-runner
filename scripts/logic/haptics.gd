@@ -40,7 +40,7 @@ static func detect(toss_bridge: TossBridge = null) -> Haptics:
 		var h := Haptics.new(true)
 		h.toss = toss_bridge
 		return h
-	var ok := OS.has_feature("web") and bool(JavaScriptBridge.eval("typeof navigator.vibrate === 'function'"))
+	var ok := OS.has_feature("web") and bool(WebJs.api().canVibrate())
 	return Haptics.new(ok)
 
 
@@ -53,5 +53,5 @@ func fire(event: Event) -> Array:
 	if toss != null:
 		toss.haptic(TOSS_TYPES[event])
 	elif OS.has_feature("web"):
-		JavaScriptBridge.eval("navigator.vibrate(%s)" % JSON.stringify(pattern))
+		WebJs.api().vibrate(JSON.stringify(pattern))
 	return pattern

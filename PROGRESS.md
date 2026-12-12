@@ -31,7 +31,9 @@
 - 게임 쪽 scripts/logic/toss_bridge.gd(TossBridge): JavaScriptBridge.get_interface로만 부름. 토스 밖에서는 모두 아무 일도 안 함. 진동은 Haptics.detect(toss)가 토스 햅틱으로
 - 리더보드: 판이 끝난 뒤 일반 모드 BEST가 오를 때만(리더보드는 하나, 진입 직후 제출 금지 규칙). 옛 토스 앱(isSupported false)은 건너뜀, SDK 예외는 JS 안에서 끝냄
 - 테스트: JS 11개(node --test), Godot test_toss_bridge.gd(가짜 JS 객체). CI에서 Node 24로 npm ci·test·build
-- 못 한 것: 실제 토스 앱 실행(콘솔 등록·샌드박스 앱 필요), 리더보드는 미니앱 검수 승인 뒤에만 동작. 셸에 toss_bridge.js 넣기·ait 빌드·eval 걷어내기는 다음 단계
+- eval 걷어내기: 게임 27곳을 셸 window.swipeWeb 함수 호출(scripts/logic/web_js.gd)로, 웹 음악 JS도 셸로. 엔진은 no_eval.py로 godot_js_eval 몸체를 빼고 빌드(엔진 캐시 다시 빌드)
+- 토스 묶음: tools/toss_build.py → web/toss/bundle → npx ait build → swipe-pulse.ait (CI 산출물 toss-ait). 묶음 안 html·js에 eval·new Function이 있으면 실패. 토스 안 공유는 주소 없이 글만
+- 못 한 것: 실제 토스 앱 실행(콘솔 등록·샌드박스 앱 필요), 리더보드는 미니앱 검수 승인 뒤에만 동작, 브라우저 실행 확인(여기서는 브라우저 없음). appName 임시 swipe-pulse
 
 ## 나중에(앱 출시 때)
 - 휴대폰 음악 지지직: 앱(네이티브 오디오)에서 다시 확인. 48kHz 변환·출력 버퍼 조정은 그때

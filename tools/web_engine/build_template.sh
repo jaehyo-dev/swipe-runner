@@ -43,6 +43,8 @@ if [ "${CHECK_LINUX:-0}" = 1 ]; then
 	(cd "$src" && scons -j"$jobs" "${args[@]}")
 	cp "$src/bin/godot.linuxbsd.template_release.x86_64" "$out"
 else
+	# 앱인토스 검수(밖에서 받은 코드 실행 금지) 때문에 엔진 JS의 eval을 뺀다 (v0.13.0)
+	python3 "$here/no_eval.py" "$src"
 	(cd "$src" && scons -j"$jobs" "${args[@]}")
 	cp "$src/bin/godot.web.template_release.wasm32.nothreads.zip" "$out"
 fi
