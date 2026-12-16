@@ -151,6 +151,7 @@ jobs:
           # 첫 곡 뒤의 음악은 .pck에 없고 메인 화면이 뜬 뒤 music/에서 받는다 (v0.9.1부터)
           mkdir -p "$site/music" && cp assets/audio/music/*.ogg "$site/music/"
           python3 tools/pwa_build.py "$site"  # 홈 화면 앱 (v0.12.0). versions/ 옛 버전은 앱으로 만들지 않는다
+          cp web/privacy.html "$site/privacy.html"  # 개인정보처리방침 (MS 스토어 등록에 필요)
 
           # 라이선스 문구 (Godot 엔진 + 서드파티 에셋)
           mkdir -p "$site/licenses"
